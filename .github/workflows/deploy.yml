@@ -1,19 +1,39 @@
+name: OpenTofu Plan
+
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v3
-      - uses: opentofu/setup-opentofu@v1
+      - name: Check Scaleway credentials
+        run: |
+          if [[ -z "$SCW_ACCESS_KEY" || -z "$SCW_SECRET_KEY" ]]; then
+            echo '::error::Configure the SCW_ACCESS_KEY and SCW_SECRET_KEY GitHub Actions secrets to run OpenTofu Plan.'
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@v2.0.2
+        with:
+          tofu_wrapper: false
 
       - name: OpenTofu Init
-        id: init
-        run: tofu -chdir=infra init
+        run: tofu -chdir=infra init -input=false -no-color
 
       - name: OpenTofu Plan
-        id: plan
-        run: tofu -chdir=infra plan -no-color
+        run: tofu -chdir=infra plan -input=false -no-color
